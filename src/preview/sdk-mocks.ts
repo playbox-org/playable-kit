@@ -390,8 +390,15 @@ export function generatePreviewUtil(params: PreviewUtilParams): string {
 
   if (networkId === 'mintegral') {
     parts.push(`
-  // Mintegral mock: CTA via window.install()
-  window.install = function() { report('cta', { method: 'install' }); };
+  // Mintegral mock: CTA via window.install(). Leaving for the store ends the ad,
+  // so that is when the container calls the creative's gameClose (§7), once.
+  var _plbxClosed = false;
+  window.install = function() {
+    report('cta', { method: 'install' });
+    if (_plbxClosed) return;
+    _plbxClosed = true;
+    setTimeout(function() { callCreativeHook('gameClose', 'game_close'); }, 100);
+  };
 
 `)
   }
@@ -937,9 +944,6 @@ export function generatePreviewUtil(params: PreviewUtilParams): string {
   `
       : ` report('game_end', {}); `
   }
-    // The container runs its close sequence once the playable reports the end,
-    // which is when the real one calls the creative's gameClose (§7).
-    setTimeout(function() { callCreativeHook('gameClose', 'game_close'); }, 100);
   };
 
   // Signal load complete

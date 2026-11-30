@@ -295,7 +295,7 @@ export function getNetworkChecks(
     checks.push({
       id: 'game_close',
       label: 'gameClose()',
-      hint: 'Call window.gameClose() when the playable ad is being closed. Typically called after CTA or at the end of the experience.',
+      hint: 'Mintegral calls the creative\'s window.gameClose() at the end of the ad (in its tester: after the store tap). Hook it with plbx_html.on_game_close, e.g. to stop the music.',
     })
   }
 

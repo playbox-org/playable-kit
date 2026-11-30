@@ -60,6 +60,11 @@ to call them. Whichever script ran last won, so either the checklist went green
 off the mock's own report while the creative's hooks never ran, or the
 creative's assignment silenced the report and a correct build showed red.
 
+The mock also called `gameClose` 100 ms after `gameEnd`. The real tester does
+not: a build that pauses on close passed it with the CTA tapped on the end card
+and `gameClose` after it (PLA-1071). The mock now closes after the first
+`install()`, so an end card stays playable in the validator.
+
 ## Do not copy this to other networks
 
 Same names, different contracts — TikTok has no lifecycle at all, Bigo's

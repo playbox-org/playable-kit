@@ -390,15 +390,17 @@ export function generatePreviewUtil(params: PreviewUtilParams): string {
 
   if (networkId === 'mintegral') {
     parts.push(`
-  // Mintegral mock: CTA via window.install(). Leaving for the store ends the ad,
-  // so that is when the container calls the creative's gameClose (§7), once.
-  var _plbxClosed = false;
-  window.install = function() {
-    report('cta', { method: 'install' });
-    if (_plbxClosed) return;
-    _plbxClosed = true;
-    setTimeout(function() { callCreativeHook('gameClose', 'game_close'); }, 100);
-  };
+  // Mintegral mock: CTA via window.install().
+  window.install = function() { report('cta', { method: 'install' }); _plbxCheckClose(); };
+  // §7 asks the creative to expose gameClose; the container calls it when the ad
+  // ends. The validator keeps the playable running, so it only checks the hook
+  // exists and never calls it: a game that pauses on close would freeze here.
+  var _plbxCloseSeen = false;
+  function _plbxCheckClose() {
+    if (_plbxCloseSeen || typeof window.gameClose !== 'function') return;
+    _plbxCloseSeen = true;
+    report('game_close', { method: 'window.gameClose', called: false });
+  }
 
 `)
   }
@@ -928,6 +930,7 @@ export function generatePreviewUtil(params: PreviewUtilParams): string {
     report('game_ready', {});
     // Simulate SDK behavior: call gameStart() after gameReady, like real validators do
     setTimeout(function() { callCreativeHook('gameStart', 'game_start'); }, 100);
+    if (typeof _plbxCheckClose === 'function') _plbxCheckClose();
   };
   window.gameRetry = function() { report('game_retry', {}); };
   window.gameEnd = function() {${
@@ -944,6 +947,7 @@ export function generatePreviewUtil(params: PreviewUtilParams): string {
   `
       : ` report('game_end', {}); `
   }
+    if (typeof _plbxCheckClose === 'function') _plbxCheckClose();
   };
 
   // Signal load complete

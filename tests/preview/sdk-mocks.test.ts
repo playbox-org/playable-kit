@@ -183,7 +183,9 @@ describe('generatePreviewUtil', () => {
     expect(code).not.toMatch(/window\.gameStart\s*=/)
     expect(code).not.toMatch(/window\.gameClose\s*=/)
     expect(code).toContain("callCreativeHook('gameStart', 'game_start')")
-    expect(code).toContain("callCreativeHook('gameClose', 'game_close')")
+    // gameClose is checked for, never called: a validator run keeps playing (PLA-1071).
+    expect(code).not.toContain("callCreativeHook('gameClose'")
+    expect(code).toContain("typeof window.gameClose !== 'function'")
     // ...and it looks the function up when it fires, not when it is installed.
     expect(code).toContain('var fn = window[name]')
   })

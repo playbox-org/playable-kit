@@ -14,10 +14,12 @@ const BUILD = join(FIXTURES, 'single-file-build')
 const COCOS = join(FIXTURES, 'sample-build')
 const OUT = join(FIXTURES, 'single-file-out')
 const BUILD_WITH_EXTRA = join(FIXTURES, 'single-file-build-with-extra')
+const BUILD_WITH_CSP = join(FIXTURES, 'single-file-build-with-csp')
 
 afterAll(() => {
   if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true })
   if (existsSync(BUILD_WITH_EXTRA)) rmSync(BUILD_WITH_EXTRA, { recursive: true, force: true })
+  if (existsSync(BUILD_WITH_CSP)) rmSync(BUILD_WITH_CSP, { recursive: true, force: true })
 })
 
 /** The primary HTML of a result — the file itself, or the entry inside its ZIP. */
@@ -233,6 +235,46 @@ describe('single-file packaging — every network', () => {
       })
       const failed = checks.filter((c) => c.status === 'failed')
       expect(failed, `${r.networkId} (${r.format})`).toEqual([])
+    }
+  })
+})
+
+describe('single-file packaging — page CSP (PLA-1071)', () => {
+  it('drops a CSP meta from every network artifact', async () => {
+    if (existsSync(BUILD_WITH_CSP)) rmSync(BUILD_WITH_CSP, { recursive: true, force: true })
+    cpSync(BUILD, BUILD_WITH_CSP, { recursive: true })
+    const html = readFileSync(join(BUILD, 'index.html'), 'utf-8')
+    writeFileSync(
+      join(BUILD_WITH_CSP, 'index.html'),
+      html.replace(/<head[^>]*>/i, (m) => `${m}<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline'">`),
+    )
+    const result = await packageForNetworks({
+      buildDir: BUILD_WITH_CSP, outputDir: OUT, networks: ['mintegral', 'tiktok', 'applovin'],
+      config: { orientation: 'portrait' }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.5.4',
+    })
+    expect(result.results.map((r) => r.networkId).sort()).toEqual(['applovin', 'mintegral', 'tiktok'])
+    for (const r of result.results) {
+      const out = await primaryHtml(r.outputPath)
+      expect(out, r.networkId).not.toMatch(/Content-Security-Policy/i)
+      expect(out, r.networkId).toMatch(/<\/head>/i)
+    }
+  })
+
+  it('drops it on the loader path and a launcher-payload network too', async () => {
+    if (existsSync(BUILD_WITH_CSP)) rmSync(BUILD_WITH_CSP, { recursive: true, force: true })
+    cpSync(COCOS, BUILD_WITH_CSP, { recursive: true })
+    const html = readFileSync(join(COCOS, 'index.html'), 'utf-8')
+    writeFileSync(
+      join(BUILD_WITH_CSP, 'index.html'),
+      html.replace(/<head[^>]*>/i, (m) => `${m}<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`),
+    )
+    const result = await packageForNetworks({
+      buildDir: BUILD_WITH_CSP, outputDir: OUT, networks: ['mintegral', 'moloco'],
+      config: { orientation: 'portrait' }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.5.4',
+    })
+    expect(result.results.filter((r) => !r.outputPath)).toEqual([])
+    for (const r of result.results) {
+      expect(await primaryHtml(r.outputPath), r.networkId).not.toMatch(/Content-Security-Policy/i)
     }
   })
 })

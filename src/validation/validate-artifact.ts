@@ -11,6 +11,7 @@ import {
 } from './audio-format-check'
 import { scanLoaderHealth } from './loader-health'
 import { findTextDataUris } from './data-uri-encoding'
+import { hasCspMeta } from './csp-meta'
 import { detectRegionalParams, extractStoreUrls } from './store-url-extractor'
 
 /**
@@ -207,6 +208,18 @@ export function validateArtifact(input: ValidateArtifactInput): CheckResult[] {
         label: 'Inlined assets are base64-encoded',
         status: input.networkId === 'applovin' ? 'failed' : 'warning',
         details: `Not base64 (AppLovin rejects these; playable-kit re-encodes SVG on repackage): ${textUris.join(' | ')}`,
+      })
+    }
+
+    // Row only on a hit: the Mintegral tester cannot see gameReady/install
+    // through a page CSP; the packager strips it, so a hit is an old export.
+    if (input.networkId === 'mintegral' && hasCspMeta(html)) {
+      checks.push({
+        id: 'csp-meta',
+        label: 'No Content-Security-Policy meta',
+        status: 'failed',
+        details:
+          'The page CSP blocks the scripts Mintegral injects, so gameReady, gameEnd and install go undetected. Repackage with playable-kit 0.5.4+.',
       })
     }
 

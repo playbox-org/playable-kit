@@ -62,6 +62,7 @@ import { extractLunaUsage, validateLunaEvents } from '../validation/luna-events'
 import { buildVersionBanner } from './version-banner'
 import { TOUCH_GUARD_SCRIPT } from './touch-guard'
 import { base64SvgDataUris } from '../validation/data-uri-encoding'
+import { stripCspMeta } from '../validation/csp-meta'
 import CleanCSS from 'clean-css'
 import { KIT_VERSION } from '../version'
 
@@ -111,7 +112,10 @@ export async function packageForNetworks(
     throw new Error(`Build HTML not found: ${htmlPath}`)
   }
   // Vite inlines small SVGs URL-encoded; AppLovin rejects any non-base64 asset.
-  const baseHtml = base64SvgDataUris(readFileSync(htmlPath, 'utf-8'))
+  // A page CSP blocks the scripts every network injects (PLA-1071).
+  const baseHtml = stripCspMeta(
+    base64SvgDataUris(readFileSync(htmlPath, 'utf-8')),
+  )
 
   const inputKind = detectInputKind(
     new HtmlBuilder(baseHtml),

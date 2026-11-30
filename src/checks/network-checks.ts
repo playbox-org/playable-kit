@@ -295,7 +295,7 @@ export function getNetworkChecks(
     checks.push({
       id: 'game_close',
       label: 'gameClose()',
-      hint: 'Mintegral calls the creative\'s window.gameClose() when the ad closes, after the store tap. Hook it with plbx_html.on_game_close to stop the music; do not pause the game.',
+      hint: 'Mintegral calls the creative\'s window.gameClose() at the end of the ad (in its tester: after the store tap). Hook it with plbx_html.on_game_close, e.g. to stop the music.',
     })
   }
 

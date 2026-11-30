@@ -62,8 +62,10 @@ creative's assignment silenced the report and a correct build showed red.
 
 The mock also called `gameClose` 100 ms after `gameEnd`. The real tester does
 not: a build that pauses on close passed it with the CTA tapped on the end card
-and `gameClose` after it (PLA-1071). The mock now closes after the first
-`install()`, so an end card stays playable in the validator.
+and `gameClose` after it (PLA-1071). The validator has to keep the playable
+running after any tap, so the mock never calls `gameClose`: the `game_close`
+check passes when the creative exposes the function (at `gameReady`, `gameEnd`
+or a CTA).
 
 ## Do not copy this to other networks
 

@@ -24,6 +24,22 @@ describe('stripCspMeta', () => {
     expect(stripCspMeta(html)).toBe('<head></head>')
   })
 
+  it('removes every CSP meta in the head, including a multi-line one', () => {
+    const html =
+      '<head><meta http-equiv="Content-Security-Policy"\n  content="default-src \'none\'">' +
+      '<meta http-equiv="Content-Security-Policy" content="x"><title>t</title></head><body></body>'
+    expect(hasCspMeta(html)).toBe(true)
+    expect(hasCspMeta(html)).toBe(true)
+    expect(stripCspMeta(html)).toBe('<head><title>t</title></head><body></body>')
+  })
+
+  it('does not touch the same markup inside the game bundle', () => {
+    const html =
+      '<head><title>t</title></head><body><script>var m=\'<meta http-equiv="Content-Security-Policy" content="\'+p+\'">\'</script></body>'
+    expect(hasCspMeta(html)).toBe(false)
+    expect(stripCspMeta(html)).toBe(html)
+  })
+
   it('leaves other meta tags and the word in code alone', () => {
     const html =
       '<head><meta name="viewport" content="width=device-width"><meta http-equiv="X-UA-Compatible" content="IE=edge"></head>' +

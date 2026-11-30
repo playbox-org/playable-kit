@@ -7,11 +7,18 @@
 const CSP_META_RE =
   /<meta\b[^>]*\bhttp-equiv\s*=\s*["']?content-security-policy(?:-report-only)?["']?[^>]*>/gi
 
+// Only the head: the same text inside the inlined game bundle is a string, not a policy.
+function headEnd(html: string): number {
+  const end = html.search(/<\/head\s*>/i)
+  return end === -1 ? html.length : end
+}
+
 export function hasCspMeta(html: string): boolean {
   CSP_META_RE.lastIndex = 0
-  return CSP_META_RE.test(html)
+  return CSP_META_RE.test(html.slice(0, headEnd(html)))
 }
 
 export function stripCspMeta(html: string): string {
-  return html.replace(CSP_META_RE, '')
+  const end = headEnd(html)
+  return html.slice(0, end).replace(CSP_META_RE, '') + html.slice(end)
 }

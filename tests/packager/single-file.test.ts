@@ -252,9 +252,29 @@ describe('single-file packaging — page CSP (PLA-1071)', () => {
       buildDir: BUILD_WITH_CSP, outputDir: OUT, networks: ['mintegral', 'tiktok', 'applovin'],
       config: { orientation: 'portrait' }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.5.4',
     })
+    expect(result.results.map((r) => r.networkId).sort()).toEqual(['applovin', 'mintegral', 'tiktok'])
     for (const r of result.results) {
       const out = await primaryHtml(r.outputPath)
       expect(out, r.networkId).not.toMatch(/Content-Security-Policy/i)
+      expect(out, r.networkId).toMatch(/<\/head>/i)
+    }
+  })
+
+  it('drops it on the loader path and a launcher-payload network too', async () => {
+    if (existsSync(BUILD_WITH_CSP)) rmSync(BUILD_WITH_CSP, { recursive: true, force: true })
+    cpSync(COCOS, BUILD_WITH_CSP, { recursive: true })
+    const html = readFileSync(join(COCOS, 'index.html'), 'utf-8')
+    writeFileSync(
+      join(BUILD_WITH_CSP, 'index.html'),
+      html.replace(/<head[^>]*>/i, (m) => `${m}<meta http-equiv="Content-Security-Policy" content="default-src 'none'">`),
+    )
+    const result = await packageForNetworks({
+      buildDir: BUILD_WITH_CSP, outputDir: OUT, networks: ['mintegral', 'moloco'],
+      config: { orientation: 'portrait' }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.5.4',
+    })
+    expect(result.results.filter((r) => !r.outputPath)).toEqual([])
+    for (const r of result.results) {
+      expect(await primaryHtml(r.outputPath), r.networkId).not.toMatch(/Content-Security-Policy/i)
     }
   })
 })

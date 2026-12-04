@@ -4,6 +4,25 @@ import CleanCSS from 'clean-css'
 
 const IMPORT_META = /(?<![\w$.])import\.meta(?![\w$])/g
 
+/**
+ * A module's top-level names are its own; in a classic script they become
+ * window properties and can overwrite a network's globals (Mintegral's
+ * window.UF was replaced by a minified game function). The function scope
+ * restores module scoping, and "use strict" keeps module semantics. The
+ * closing line break keeps a trailing `//# sourceMappingURL` comment from
+ * swallowing the wrapper.
+ */
+function scopeLikeModule(code: string): string {
+  const wrapped = '(function(){"use strict";' + code + '\n})();'
+  try {
+    // Only compiles: top-level await is legal in a module but not in a function.
+    new Function(wrapped)
+  } catch {
+    return code
+  }
+  return wrapped
+}
+
 export class HtmlBuilder {
   private $: cheerio.CheerioAPI
 
@@ -149,7 +168,9 @@ export class HtmlBuilder {
       $el.removeAttr('crossorigin')
       if ($el.attr('src')) return
       // import.meta is a SyntaxError in a classic script; an inline module's import.meta.url is the document URL.
-      if (isModule) $el.html(($el.html() || '').replace(IMPORT_META, '({url:document.baseURI})'))
+      if (isModule) {
+        $el.html(scopeLikeModule(($el.html() || '').replace(IMPORT_META, '({url:document.baseURI})')))
+      }
       if (isModule && !moduleScript) moduleScript = $el
       const len = ($el.html() || '').length
       if (len > longestLen) {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { HtmlBuilder } from '../../src/packager/html-builder'
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { runInNewContext } from 'vm'
 
 const SAMPLE_HTML_PATH = join(__dirname, '../fixtures/sample-build/index.html')
 let sampleHtml: string
@@ -239,6 +240,52 @@ describe('HtmlBuilder', () => {
       new Function('document', 'window', script)(document, window)
       expect(window.__asset).toBe('file:///game/a.png')
       expect(window.__prop).toBe(1)
+    })
+
+    const classicScript = (html: string, marker: string) => {
+      const at = html.indexOf(marker)
+      return html.slice(html.lastIndexOf('<script>', at) + 8, html.indexOf('</script>', at))
+    }
+
+    it('toClassicBundle keeps the bundle names out of window, so a network global like Mintegral UF survives', () => {
+      const bundle =
+        'var cT=1,UF=function(){};function OA(){}window.__bundle=typeof UF;window.__self=this===undefined;' +
+        'window.__bridge=typeof plbx_html;\n//# sourceMappingURL=index.js.map'
+      const b = new HtmlBuilder(
+        `<html><head><script type="module">${bundle}</script></head><body></body></html>`,
+      )
+      b.toClassicBundle()
+      const script = classicScript(b.toHtml(), 'window.__bundle')
+      const UF = { getQueryString: () => 'q' }
+      const win: Record<string, unknown> = { UF, plbx_html: {} }
+      win.window = win
+      runInNewContext(script, win)
+      expect(win.UF).toBe(UF)
+      expect(win).not.toHaveProperty('cT')
+      expect(win).not.toHaveProperty('OA')
+      expect(win.__bundle).toBe('function')
+      expect(win.__self).toBe(true)
+      expect(win.__bridge).toBe('object')
+    })
+
+    it('toClassicBundle leaves an already-classic bundle in the global scope it may share with other scripts', () => {
+      const b = new HtmlBuilder(
+        `<html><head><script>var shared=1;window.__classic=1;</script></head><body></body></html>`,
+      )
+      b.toClassicBundle()
+      const win: Record<string, unknown> = {}
+      win.window = win
+      runInNewContext(classicScript(b.toHtml(), 'window.__classic'), win)
+      expect(win.shared).toBe(1)
+    })
+
+    it('toClassicBundle does not wrap a module bundle with top-level await, which a function cannot parse', () => {
+      const bundle = 'var t=await Promise.resolve(1);window.__tla=t;'
+      const b = new HtmlBuilder(
+        `<html><head><script type="module">${bundle}</script></head><body></body></html>`,
+      )
+      b.toClassicBundle()
+      expect(classicScript(b.toHtml(), 'window.__tla')).toBe(bundle)
     })
   })
 })

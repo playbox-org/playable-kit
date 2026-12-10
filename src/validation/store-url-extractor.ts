@@ -18,6 +18,23 @@ const APPLE_RE = new RegExp(
   'g',
 )
 
+// A game sold on Android only through Samsung's store links its Galaxy Store page instead.
+const GALAXY_STORE_RE = new RegExp(
+  'https?://galaxystore\\.samsung\\.com/detail/' + URL_TAIL,
+  'g',
+)
+
+/** Substrings of an Android store page: Google Play, or Galaxy Store for a game not on Google Play. */
+export const ANDROID_STORE_MARKERS = [
+  'play.google.com/store/apps/details',
+  'galaxystore.samsung.com/detail/',
+] as const
+
+/** True when the text carries an Android store page URL (Google Play or Galaxy Store). */
+export function hasAndroidStoreUrl(text: string): boolean {
+  return ANDROID_STORE_MARKERS.some((marker) => text.includes(marker))
+}
+
 /**
  * Detect regional / localization parameters in a store URL. Ad networks expect a
  * region-agnostic store link so the creative serves globally; a country/language
@@ -46,10 +63,12 @@ export function detectRegionalParams(url: string): string[] {
 }
 
 /** Recursively scan a build directory's source files for store-URL string literals
- *  (Google Play + Apple App Store) and return them as a deduped list of full URLs.
- *  Google Play URLs come first, then Apple. Returns [] if none found / dir missing. */
+ *  (Google Play, Galaxy Store, Apple App Store) and return them as a deduped list of
+ *  full URLs. Google Play URLs come first, then Galaxy Store, then Apple. Returns []
+ *  if none found / dir missing. */
 export function extractStoreUrls(buildDir: string): string[] {
   const googlePlay: string[] = []
+  const galaxyStore: string[] = []
   const apple: string[] = []
   const seen = new Set<string>()
 
@@ -91,13 +110,14 @@ export function extractStoreUrls(buildDir: string): string[] {
       }
 
       collect(content.match(GOOGLE_PLAY_RE), googlePlay)
+      collect(content.match(GALAXY_STORE_RE), galaxyStore)
       collect(content.match(APPLE_RE), apple)
     }
   }
 
   walk(buildDir)
 
-  return [...googlePlay, ...apple]
+  return [...googlePlay, ...galaxyStore, ...apple]
 }
 
 /**

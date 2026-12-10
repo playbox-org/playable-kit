@@ -54,9 +54,11 @@ export { htmlToPayloadJs } from './packager/runtime-loader'
 
 // Validation
 export {
+  ANDROID_STORE_MARKERS,
   detectRegionalParams,
   extractStoreUrls,
   fixRegionalStoreUrls,
+  hasAndroidStoreUrl,
   stripRegionalParams,
 } from './validation/store-url-extractor'
 export {

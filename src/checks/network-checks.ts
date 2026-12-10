@@ -177,10 +177,11 @@ export function getNetworkChecks(
   // for them (e.g. Unity Creative Pack). Evaluated statically against the built
   // HTML server-side (see buildStoreUrlPresence / net.hasGooglePlayUrl + hasAppStoreUrl).
   if (getNetwork(networkId)?.requiresStoreUrl) {
+    // The id stays `google_play_url` for stored check results; it means "Android store URL".
     checks.push({
       id: 'google_play_url',
-      label: 'Google Play Store URL present',
-      hint: 'The build must contain a Google Play Store URL as plaintext — validators grep the raw HTML. Set it in game code via set_google_play_url("https://play.google.com/store/apps/details?id=...") so the packager mirrors it into the build.',
+      label: 'Android store URL present',
+      hint: 'The build must contain an Android store URL as plaintext — validators grep the raw HTML. Set it in game code via set_google_play_url("https://play.google.com/store/apps/details?id=...") so the packager mirrors it into the build; a game not on Google Play passes its Galaxy Store page ("https://galaxystore.samsung.com/detail/<package>") instead.',
     })
     checks.push({
       id: 'app_store_url',

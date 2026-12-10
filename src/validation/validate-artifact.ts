@@ -12,7 +12,11 @@ import {
 import { scanLoaderHealth } from './loader-health'
 import { findTextDataUris } from './data-uri-encoding'
 import { hasCspMeta } from './csp-meta'
-import { detectRegionalParams, extractStoreUrls } from './store-url-extractor'
+import {
+  detectRegionalParams,
+  extractStoreUrls,
+  hasAndroidStoreUrl,
+} from './store-url-extractor'
 
 /**
  * Call to action attached to every iOS/WebKit audio-risk warning.
@@ -27,9 +31,6 @@ import { detectRegionalParams, extractStoreUrls } from './store-url-extractor'
  */
 export const IOS_AUDIO_RISK_CTA =
   'MUST be validated on a real iOS device in Safari, or fixed (re-encode the files below).'
-
-/** Substring identifying a usable Google Play Store URL (mirrors the packager). */
-const GOOGLE_PLAY_MARKER = 'play.google.com/store/apps/details'
 
 export interface ArtifactFileCheckInput {
   kind: ArtifactFileKind
@@ -224,14 +225,14 @@ export function validateArtifact(input: ValidateArtifactInput): CheckResult[] {
     }
 
     if (network.requiresStoreUrl) {
-      const hasStoreUrl = html.includes(GOOGLE_PLAY_MARKER)
+      const hasStoreUrl = hasAndroidStoreUrl(html)
       checks.push({
         id: 'store-url',
-        label: 'Google Play store URL present',
+        label: 'Android store URL present',
         status: hasStoreUrl ? 'passed' : 'warning',
         details: hasStoreUrl
           ? null
-          : 'The network validator greps for a play.google.com/store/apps/details URL',
+          : 'The network validator greps for an Android store page: a play.google.com/store/apps/details URL, or a galaxystore.samsung.com/detail/ URL for a game not on Google Play',
       })
     }
   }

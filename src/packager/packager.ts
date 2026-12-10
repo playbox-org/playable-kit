@@ -50,6 +50,7 @@ import { resolveTemplate } from './template-resolver'
 import {
   extractStoreUrls,
   detectRegionalParams,
+  hasAndroidStoreUrl,
 } from '../validation/store-url-extractor'
 import {
   detectRiskyAudio,
@@ -65,10 +66,6 @@ import { base64SvgDataUris } from '../validation/data-uri-encoding'
 import { stripCspMeta } from '../validation/csp-meta'
 import CleanCSS from 'clean-css'
 import { KIT_VERSION } from '../version'
-
-/** Substring that identifies a usable Google Play Store URL (what Unity's
- *  Creative Pack validator greps the raw HTML for). */
-const GOOGLE_PLAY_MARKER = 'play.google.com/store/apps/details'
 
 /** Image extensions accepted for the custom splash logo → MIME for the data URL. */
 const SPLASH_LOGO_MIME: Record<string, string> = {
@@ -219,9 +216,9 @@ export async function packageForNetworks(
       '',
   }
 
-  const hasGooglePlayUrl = headStoreUrls.some((u) =>
-    u.includes(GOOGLE_PLAY_MARKER),
-  )
+  // What Unity's Creative Pack validator greps the raw HTML for: an Android store
+  // page, Google Play or Galaxy Store for a game not on Google Play.
+  const hasAndroidUrl = headStoreUrls.some(hasAndroidStoreUrl)
 
   // Regional/localization params in store URLs (gl/hl, Apple country path, etc.)
   // should be absent so the creative serves globally. Advisory for ALL networks.
@@ -364,10 +361,10 @@ export async function packageForNetworks(
         options.onProgress?.(networkId, 'processing', w)
       }
 
-      if (network.requiresStoreUrl && !hasGooglePlayUrl) {
+      if (network.requiresStoreUrl && !hasAndroidUrl) {
         const w =
-          `${network.name}: no Google Play Store URL found in the build — the network validator ` +
-          `will reject this creative. Set it in game code via ` +
+          `${network.name}: no Android store URL (Google Play or Galaxy Store) found in the build — ` +
+          `the network validator will reject this creative. Set it in game code via ` +
           `set_google_play_url("https://play.google.com/store/apps/details?id=...").`
         warnings.push(w)
         console.warn(`[plbx] ${w}`)
@@ -1047,7 +1044,7 @@ export function resolveStoreUrls(urls: string[]): {
 } {
   const out: { ios?: string; android?: string } = {}
   for (const u of urls) {
-    if (!out.android && /play\.google\.com/i.test(u)) out.android = u
+    if (!out.android && hasAndroidStoreUrl(u)) out.android = u
     if (!out.ios && /(apps|itunes)\.apple\.com/i.test(u)) out.ios = u
   }
   return out

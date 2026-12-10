@@ -63,6 +63,16 @@ describe('findForbiddenLiterals', () => {
 })
 
 describe('validateArtifact', () => {
+  it('passes the store-url check for a Google Play or a Galaxy Store page', () => {
+    const storeUrl = (html: string) =>
+      validateArtifact({ networkId: 'unity', html, files: [] }).find(
+        (check) => check.id === 'store-url',
+      )?.status
+    expect(storeUrl('<!-- https://play.google.com/store/apps/details?id=com.x -->')).toBe('passed')
+    expect(storeUrl('<!-- https://galaxystore.samsung.com/detail/com.x -->')).toBe('passed')
+    expect(storeUrl('<!-- https://apps.apple.com/app/id1 -->')).toBe('warning')
+  })
+
   it('flags unknown networks', () => {
     const checks = validateArtifact({ networkId: 'nope', files: [] })
     expect(checks).toHaveLength(1)

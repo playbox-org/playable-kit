@@ -24,6 +24,27 @@ describe('resolveStoreUrls', () => {
     expect(resolveStoreUrls(['https://example.com'])).toEqual({})
   })
 
+  it('takes a Galaxy Store page as the Android link of a game not on Google Play', () => {
+    expect(
+      resolveStoreUrls([
+        'https://galaxystore.samsung.com/detail/com.x',
+        'https://apps.apple.com/app/id1',
+      ]),
+    ).toEqual({
+      android: 'https://galaxystore.samsung.com/detail/com.x',
+      ios: 'https://apps.apple.com/app/id1',
+    })
+  })
+
+  it('keeps the first Android URL whichever store it is', () => {
+    expect(
+      resolveStoreUrls([
+        'https://play.google.com/store/apps/details?id=com.x',
+        'https://galaxystore.samsung.com/detail/com.x',
+      ]).android,
+    ).toBe('https://play.google.com/store/apps/details?id=com.x')
+  })
+
   it('keeps the first URL per store', () => {
     expect(
       resolveStoreUrls([

@@ -497,10 +497,39 @@ describe('store URL <head> comment (validator parity with super-html)', () => {
       rmSync(extractBuild, { recursive: true, force: true })
     }
   })
+
+  it('mirrors a Galaxy Store page as the Android link without a missing-store warning', async () => {
+    const galaxyBuild = join(FIXTURES, 'galaxy-build')
+    mkdirSync(galaxyBuild, { recursive: true })
+    writeFileSync(
+      join(galaxyBuild, 'index.html'),
+      '<!DOCTYPE html><html><head><title>Game</title></head><body><script src="main.js"></script></body></html>',
+    )
+    writeFileSync(
+      join(galaxyBuild, 'main.js'),
+      'plbx.set_google_play_url("https://galaxystore.samsung.com/detail/com.galaxy.game");',
+    )
+    try {
+      const result = await packageForNetworks({
+        buildDir: galaxyBuild,
+        outputDir: PACK_OUTPUT,
+        networks: ['unity'],
+        config: { orientation: 'portrait' as const },
+      })
+      const html = readFileSync(result.results[0].outputPath, 'utf-8')
+      const head = html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? ''
+      expect(head).toContain(
+        '<!-- https://galaxystore.samsung.com/detail/com.galaxy.game -->',
+      )
+      expect(result.results[0].warnings ?? []).toHaveLength(0)
+    } finally {
+      rmSync(galaxyBuild, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('Google Play URL warning (requiresStoreUrl networks)', () => {
-  it('warns (does not fail) when Unity build has no Google Play Store URL', async () => {
+  it('warns (does not fail) when Unity build has no Android store URL', async () => {
     const onProgress = vi.fn()
     const result = await packageForNetworks({
       buildDir: MOCK_BUILD, // main.js has no store URL
@@ -514,7 +543,7 @@ describe('Google Play URL warning (requiresStoreUrl networks)', () => {
     expect(result.results[0].outputSize).toBeGreaterThan(0)
     // Warning is surfaced on the result and via onProgress
     const warnings = result.results[0].warnings ?? []
-    expect(warnings.some((w) => w.includes('Google Play Store URL'))).toBe(true)
+    expect(warnings.some((w) => w.includes('Android store URL'))).toBe(true)
     expect(onProgress).toHaveBeenCalledWith('unity', 'done')
     const warnCall = onProgress.mock.calls.find(
       ([, phase, msg]) =>
@@ -540,10 +569,10 @@ describe('Google Play URL warning (requiresStoreUrl networks)', () => {
       networks: ['applovin'],
       config: { orientation: 'portrait' as const },
     })
-    // applovin is not requiresStoreUrl → no Google Play Store URL warning.
+    // applovin is not requiresStoreUrl → no Android store URL warning.
     // (Axon advisory warnings may still appear and are asserted separately.)
     const storeWarnings = (result.results[0].warnings ?? []).filter((w) =>
-      w.includes('Google Play Store URL'),
+      w.includes('Android store URL'),
     )
     expect(storeWarnings).toHaveLength(0)
   })

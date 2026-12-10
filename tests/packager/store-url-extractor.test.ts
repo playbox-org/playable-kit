@@ -41,6 +41,21 @@ describe('extractStoreUrls', () => {
     ])
   })
 
+  it('extracts a Galaxy Store page between Google Play and Apple', () => {
+    const dir = mkTmp()
+    write(
+      dir,
+      'main.js',
+      'set_app_store_url("https://apps.apple.com/app/id1");' +
+        'set_google_play_url("https://galaxystore.samsung.com/detail/com.play.solitairesmash");' +
+        'const other = "https://galaxystore.samsung.com/api/detail/com.x";',
+    )
+    expect(extractStoreUrls(dir)).toEqual([
+      'https://galaxystore.samsung.com/detail/com.play.solitairesmash',
+      'https://apps.apple.com/app/id1',
+    ])
+  })
+
   it('extracts an Apple App Store URL from a .js file', () => {
     const dir = mkTmp()
     write(

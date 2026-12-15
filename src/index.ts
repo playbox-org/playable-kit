@@ -51,11 +51,6 @@ export type {
 export { detectInputKind, applySingleFileRewrite } from './packager/single-file'
 export type { InputKind } from './packager/single-file'
 export { htmlToPayloadJs } from './packager/runtime-loader'
-export {
-  GAME_SCRIPT_FILE,
-  extractGameScript,
-  inlineGameScript,
-} from './packager/game-script'
 
 // Validation
 export {

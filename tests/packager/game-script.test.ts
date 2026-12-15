@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { extractGameScript, inlineGameScript } from '../../src/packager/game-script'
+import { extractGameScript } from '../../src/packager/game-script'
+
+// The shell's game.js tag back to an inline script — the pre-split document.
+const inlineGame = (html: string, js: string) =>
+  html.replace(/<script type="module" src="game\.js"[^>]*><\/script>/, () => '<script>' + js + '</script>')
 
 const doc = (game: string) =>
   '<html><head><script src="https://x/exitapi.js"></script></head><body>' +
@@ -13,7 +17,7 @@ describe('extractGameScript', () => {
     expect(js).toBe(game)
     expect(html).toContain('<script>window.bridge=1</script>')
     expect(html).toMatch(/<script type="module" src="game\.js"[^>]*><\/script>\n<\/body>/)
-    expect(inlineGameScript(html, js)).toBe(doc(game))
+    expect(inlineGame(html, js)).toBe(doc(game))
   })
 
   it('refuses a last script with a src instead of moving the wrong one', () => {
@@ -21,7 +25,4 @@ describe('extractGameScript', () => {
     expect(() => extractGameScript(html)).toThrow(/has a src/)
   })
 
-  it('inlineGameScript leaves a document without the game.js tag alone', () => {
-    expect(inlineGameScript(doc('x'), 'y')).toBe(doc('x'))
-  })
 })

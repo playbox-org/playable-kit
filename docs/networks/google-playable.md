@@ -170,12 +170,14 @@ Consequences:
 
 - **Local check needs a server.** Chrome does not run a module from `file://`;
   opening `index.html` by double-click shows the splash and nothing else.
-- **Tools that read only the inner HTML** (preview renditions,
-  `validateArtifact`) must re-inline first:
-  `inlineGameScript(html, gameJs)` returns the one-document form.
+- **Tools must read both files.** A preview serves `game.js` beside
+  `index.html` (or inlines it); a static scan of `index.html` alone sees only
+  the shell — scan the scripts it loads by `src` too.
 - **Legacy loader stays inline.** `legacyLoaderNetworks: ['google']` keeps the
   single-file archive: the systemjs loader depends on top-level globals a module
   would not create.
-- **No `plbx:command` posts.** h5validator's own message handler calls
-  `indexOf` on every message and throws on objects, so the Google bridge keeps
-  `expose()` local; previews of a Google build show no command buttons.
+- **`plbx:command` goes only to Playbox hosts.** h5validator's own message
+  handler calls `indexOf` on every message and throws on objects. The bridge
+  (every network, `buildPlbxBridge`) announces an `expose()`d command only when
+  the frame around it is `*.plbx.ai` or `127.0.0.1`, and posts to that exact
+  origin — h5validator and ad containers receive nothing.

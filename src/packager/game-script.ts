@@ -1,6 +1,5 @@
 /**
- * Split the game out of a packaged document into a sibling `game.js`, and put
- * it back.
+ * Split the game out of a packaged document into a sibling `game.js`.
  *
  * Why (Google): one inline 5 MB script means a black frame until the whole
  * document is downloaded and parsed — the splash markup sits in the same file
@@ -59,14 +58,3 @@ export function extractGameScript(html: string): { html: string; js: string } {
   }
 }
 
-/**
- * The inverse: one self-contained document again, for consumers that render or
- * validate the inner HTML alone (preview renditions, `validateArtifact`) — a
- * bare `index.html` would load nothing there. No-op when `html` carries no
- * `game.js` tag.
- */
-export function inlineGameScript(html: string, js: string): string {
-  const at = html.indexOf(GAME_TAG)
-  if (at === -1) return html
-  return html.slice(0, at) + '<script>' + js + '</script>' + html.slice(at + GAME_TAG.length)
-}

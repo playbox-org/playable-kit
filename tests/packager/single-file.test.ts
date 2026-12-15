@@ -7,8 +7,11 @@ import { detectInputKind, unreferencedBuildFiles } from '../../src/packager/sing
 import { HtmlBuilder } from '../../src/packager/html-builder'
 import { NETWORKS, getNetwork, maxSizeForFormat } from '../../src/networks'
 import { getAdapter } from '../../src/packager/network-adapters'
-import { inlineGameScript } from '../../src/packager/game-script'
 import { validateArtifact } from '../../src/validation/validate-artifact'
+
+// The shell's game.js tag back to an inline script — the pre-split document.
+const inlineGame = (html: string, js: string) =>
+  html.replace(/<script type="module" src="game\.js"[^>]*><\/script>/, () => '<script>' + js + '</script>')
 
 const FIXTURES = join(__dirname, '../fixtures')
 const BUILD = join(FIXTURES, 'single-file-build')
@@ -159,7 +162,7 @@ describe('single-file packaging — every network', () => {
       expect(html.indexOf('type="module"')).toBeGreaterThan(html.indexOf('window.plbx_html = window.plbx_html ||'))
       expect(html.indexOf('type="module"')).toBeGreaterThan(html.lastIndexOf('__plbx_splash_hide'))
       // previews/validators get one document back, bundle after the bridge
-      const whole = inlineGameScript(html, js)
+      const whole = inlineGame(html, js)
       expect(whole).not.toContain('game.js')
       expect(whole.indexOf('window.__fixture=')).toBeGreaterThan(whole.indexOf('window.plbx_html = window.plbx_html ||'))
     }

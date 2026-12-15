@@ -141,3 +141,43 @@ Mechanically this is `NetworkAdapter.getArtifactVariants()` — an adapter hook 
 base64 encoding and full HTML are built once and shared; each variant costs one
 string replace plus the ZIP write. Every other adapter inherits the default
 single-variant implementation.
+
+## `index.html` + `game.js`
+
+Each archive holds two files. `index.html` carries everything that must run
+first — `exitapi.js` (synchronous in `<head>`, as the spec wants), the
+`plbx_html` bridge, `clickTag`, the splash with its hide hook. The game itself —
+the single-file bundle, or the self-contained loader with its asset payload and
+JSZip — is `game.js`, loaded last by
+`<script type="module" src="game.js">` (`src/packager/game-script.ts`).
+
+Why:
+
+- **Splash from the first frame.** Inline, the splash shares a ~5 MB file with
+  the payload, and the screen stays black until that file is fetched and parsed.
+  Split, `index.html` is tens of KB and paints at once.
+- **h5validator "Asset preloading".** The validator reports "No lazy loading
+  detected" unless it sees `type="module"`, `import()` or `loading="lazy"`; a
+  plain `<script src>` does not count.
+
+The tag has a classic-script fallback in `onerror`. A module is always fetched
+in CORS mode, and Google runs the creative in a `sandbox="allow-scripts"`
+iframe whose origin is `null`, so a host that answers without
+`Access-Control-Allow-Origin` blocks the module. The element's `error` event
+fires only for a failed fetch, so the fallback never runs the game twice.
+
+Consequences:
+
+- **Local check needs a server.** Chrome does not run a module from `file://`;
+  opening `index.html` by double-click shows the splash and nothing else.
+- **Tools must read both files.** A preview serves `game.js` beside
+  `index.html` (or inlines it); a static scan of `index.html` alone sees only
+  the shell — scan the scripts it loads by `src` too.
+- **Legacy loader stays inline.** `legacyLoaderNetworks: ['google']` keeps the
+  single-file archive: the systemjs loader depends on top-level globals a module
+  would not create.
+- **`plbx:command` goes only to Playbox hosts.** h5validator's own message
+  handler calls `indexOf` on every message and throws on objects. The bridge
+  (every network, `buildPlbxBridge`) announces an `expose()`d command only when
+  the frame around it is `*.plbx.ai` or `127.0.0.1`, and posts to that exact
+  origin — h5validator and ad containers receive nothing.

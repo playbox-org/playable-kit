@@ -193,6 +193,7 @@ export const NETWORKS: Record<string, NetworkConfig> = {
     sdkUrl:
       'https://tpc.googlesyndication.com/pagead/gadgets/html5/api/exitapi.js',
     singleFileZip: true,
+    externalGameScript: true,
     inlineAssets: false,
   },
   pangle: {

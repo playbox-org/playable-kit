@@ -219,12 +219,24 @@ export function buildPlbxBridge(downloadBody: string, extras?: string): string {
   // everywhere else a no-op so plbx.log_event() is never a TypeError.
   log_event: function() {},
   external_commands: [],
+  // Origin of the frame around the playable when it is a Playbox host — the
+  // hosting page and the validator on *.plbx.ai, the extension preview on
+  // 127.0.0.1 — else ''. Commands are announced only there: an ad container
+  // has no use for them, and Google's h5validator throws on object messages.
+  _plbx_host: function() {
+    try {
+      var a = location.ancestorOrigins;
+      var o = a && a.length ? a[0] : (parent !== window && document.referrer ? new URL(document.referrer).origin : '');
+      return /^https:\\/\\/([a-z0-9-]+\\.)*plbx\\.ai$|^http:\\/\\/127\\.0\\.0\\.1(:\\d+)?$/.test(o) ? o : '';
+    } catch (e) { return ''; }
+  },
   expose: function(name, fn, label) {
     if (typeof name !== 'string' || typeof fn !== 'function') return;
     this[name] = fn;
     for (var i = 0; i < this.external_commands.length; i++) { if (this.external_commands[i].name === name) return; }
     this.external_commands.push({ name: name, label: label || name });
-    try { parent.postMessage({ type: 'plbx:command', name: name, label: label || name }, '*'); } catch (e) {}
+    var o = this._plbx_host();
+    if (o) { try { parent.postMessage({ type: 'plbx:command', name: name, label: label || name }, o); } catch (e) {} }
   }
 };
 window.super_html = window.super_html || window.plbx_html;${extras ? '\n' + extras : ''}`

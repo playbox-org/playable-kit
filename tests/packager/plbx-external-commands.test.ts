@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { genericBridge } from '../../src/packager/network-adapters/base'
+import { genericBridge, googleBridge } from '../../src/packager/network-adapters/base'
 import { getAdapter } from '../../src/packager/network-adapters'
 import { HtmlBuilder } from '../../src/packager/html-builder'
 import { NETWORKS } from '../../src/networks'
@@ -16,19 +16,25 @@ import { PackageConfig } from '../../src/types'
  */
 describe('plbx_html external-command registry (build side)', () => {
   // Eval the bridge against a fresh sandbox window. `parent` is stubbed so
-  // expose()'s postMessage is captured rather than throwing.
-  function loadBridge() {
+  // expose()'s postMessage is captured rather than throwing; `location` carries
+  // the frame's ancestor origin, which decides whether a command is announced.
+  function loadBridge(
+    parentOrigin: string | null = 'https://playbox.play.plbx.ai',
+    bridge = genericBridge(),
+    referrer = '',
+  ) {
     const posts: any[] = []
+    const targets: string[] = []
     const win: any = {}
     const parent = {
-      postMessage: (msg: any, _origin: string) => {
+      postMessage: (msg: any, origin: string) => {
         posts.push(msg)
+        targets.push(origin)
       },
     }
-    // The bridge references `window`, `parent` — provide them as eval-scope vars.
-
-    new Function('window', 'parent', genericBridge())(win, parent)
-    return { plbx_html: win.plbx_html, posts }
+    const location = { ancestorOrigins: parentOrigin ? [parentOrigin] : undefined }
+    new Function('window', 'parent', 'location', 'document', bridge)(win, parent, location, { referrer })
+    return { plbx_html: win.plbx_html, posts, targets }
   }
 
   it('the bridge string contains the registry members', () => {
@@ -53,6 +59,45 @@ describe('plbx_html external-command registry (build side)', () => {
 
   it('expose posts {type:"plbx:command", name, label} to parent', () => {
     const { plbx_html, posts } = loadBridge()
+    plbx_html.expose('x', function () {}, 'X')
+    expect(posts).toEqual([{ type: 'plbx:command', name: 'x', label: 'X' }])
+  })
+
+  it('announces only to a Playbox host, and only to that origin', () => {
+    for (const host of ['https://playbox.play.plbx.ai', 'https://tools.plbx.ai', 'https://plbx.ai', 'http://127.0.0.1:5173']) {
+      const { plbx_html, posts, targets } = loadBridge(host)
+      plbx_html.expose('x', function () {}, 'X')
+      expect(posts).toHaveLength(1)
+      expect(targets).toEqual([host])
+    }
+  })
+
+  it('posts nothing to any other frame, yet still registers the command', () => {
+    for (const host of [
+      'https://h5validator.appspot.com',
+      'https://plbx.ai.example.com',
+      'https://evilplbx.ai',
+      'http://plbx.ai',
+      'null',
+    ]) {
+      const { plbx_html, posts } = loadBridge(host)
+      const fn = function () {}
+      plbx_html.expose('x', fn, 'X')
+      expect(plbx_html.x).toBe(fn)
+      expect(plbx_html.external_commands).toEqual([{ name: 'x', label: 'X' }])
+      expect(posts).toEqual([])
+    }
+  })
+
+  it('falls back to document.referrer where location.ancestorOrigins is missing (Firefox)', () => {
+    const { plbx_html, targets } = loadBridge(null, genericBridge(), 'https://tools.plbx.ai/validator?x=1')
+    plbx_html.expose('x', function () {}, 'X')
+    expect(targets).toEqual(['https://tools.plbx.ai'])
+  })
+
+  it('google: a build framed by h5validator posts nothing, the same build on a Playbox host does', () => {
+    expect(loadBridge('https://h5validator.appspot.com', googleBridge()).posts).toEqual([])
+    const { plbx_html, posts } = loadBridge('https://playbox.play.plbx.ai', googleBridge())
     plbx_html.expose('x', function () {}, 'X')
     expect(posts).toEqual([{ type: 'plbx:command', name: 'x', label: 'X' }])
   })

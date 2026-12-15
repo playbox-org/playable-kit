@@ -67,9 +67,10 @@ Notes:
 - `this[name] = fn` makes the direct external call ergonomic and SDK-agnostic:
   `window.plbx_html.show_endcard()` works for a network container exactly as for
   our preview.
-- `parent.postMessage` is harmless in production: if unframed, `parent === window`
-  (posts to self, no listener); in a network container, no `plbx:command`
-  listener exists. Only our preview listens.
+- `parent.postMessage` goes only to a Playbox host: the frame's origin
+  (`location.ancestorOrigins[0]`, else `document.referrer`) must be `*.plbx.ai`
+  or `127.0.0.1`, and is the post's target origin. Network containers get
+  nothing — Google's h5validator throws on object messages.
 - No build-side `plbx:invoke` listener is added — the preview invokes directly
   (same-origin, see below). Keeps the production build surface minimal.
 

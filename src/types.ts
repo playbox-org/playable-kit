@@ -35,6 +35,11 @@ export interface NetworkConfig {
    *  its exporter looks for exactly that entry). Wins over htmlMatchesZipName
    *  and, unlike it, never renames the outer .zip. */
   htmlFileName?: string
+  /** Ship the game as `game.js` next to the HTML, loaded by
+   *  `<script type="module">`, instead of inline (see packager/game-script.ts).
+   *  Only with singleFileZip. Google: keeps `index.html` small so the splash
+   *  paints at once, and its h5validator counts the module as lazy loading. */
+  externalGameScript?: boolean
   dualFormat?: boolean // whether the network supports both html and zip output
   launcherPayload?: LauncherPayloadConfig // launcher-payload format config
   /** Network whose validator requires a Google Play Store URL in the build (e.g. Unity

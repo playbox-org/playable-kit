@@ -951,6 +951,11 @@ export function generateFullHtml(params: {
   /** Asset-container encoding. 'base122' (~14% smaller) only applies to the
    *  self-contained loader; the legacy systemjs path is always base64. */
   encoding?: 'base64' | 'base122'
+  /** Emit decoder + payload + JSZip + loader as ONE trailing `<script>` (the
+   *  splash hook stays separate, before it) so `extractGameScript` can move the
+   *  whole game into `game.js`. Self-contained loader only — the legacy
+   *  systemjs loader leans on top-level globals a module would not create. */
+  singleGameScript?: boolean
 }): string {
   const {
     originalHtml,
@@ -1084,8 +1089,8 @@ export function generateFullHtml(params: {
   }
 
   // --- Phase 2: Build injection block ---
-
-  let injection = splashJs
+  // Bodies of the game scripts, in execution order.
+  const game: string[] = []
 
   if (mode === 'self-contained') {
     // The self-contained loader builds __plbx_res from the ZIP itself, so it
@@ -1094,36 +1099,42 @@ export function generateFullHtml(params: {
       // Define the decoder + set the marker/length BEFORE unpack runs. base122
       // output is safe verbatim in a double-quoted JS string (no ", \, <, &, NUL,
       // CR, LF). __plbx_zip_len lets the decoder preallocate the exact buffer.
-      injection +=
-        '<script>' +
+      game.push(
         emitBase122Decoder() +
-        'window.__plbx_enc="b122";window.__plbx_zip_len=' +
-        zipRawBytes!.length +
-        ';</script>\n'
+          'window.__plbx_enc="b122";window.__plbx_zip_len=' +
+          zipRawBytes!.length +
+          ';',
+      )
     }
-    injection += '<script>window.__plbx_zip = "' + zipEncoded + '";</script>\n'
+    game.push('window.__plbx_zip = "' + zipEncoded + '";')
   } else {
     // Legacy loader globals.
-    if (jsModules && Object.keys(jsModules).length > 0) {
-      injection +=
-        '<script>window.__res = ' + JSON.stringify(jsModules) + ';</script>\n'
-    } else {
-      injection += '<script>window.__res = {};</script>\n'
-    }
+    game.push(
+      'window.__res = ' +
+        (jsModules && Object.keys(jsModules).length > 0
+          ? JSON.stringify(jsModules)
+          : '{}') +
+        ';',
+    )
     // Script execution order for boot sequence
-    injection +=
-      '<script>window.__plbx_scripts = ' +
-      JSON.stringify(scriptOrder) +
-      ';</script>\n'
+    game.push('window.__plbx_scripts = ' + JSON.stringify(scriptOrder) + ';')
     // ZIP data
-    injection += '<script>window.__zip = "' + zipBase64 + '";</script>\n'
+    game.push('window.__zip = "' + zipBase64 + '";')
   }
 
   // JSZip library
-  injection += '<script>' + jszipRuntime + '</script>\n'
+  game.push(jszipRuntime)
 
   // Runtime loader (patches + unpack + boot)
-  injection += '<script>' + runtimeLoader + '</script>\n'
+  game.push(runtimeLoader)
+
+  // One element per script, or — for a build whose game moves into game.js —
+  // all of them in one, same order. The splash hook always keeps its own tag.
+  const injection =
+    splashJs +
+    (params.singleGameScript && mode === 'self-contained'
+      ? '<script>' + game.join('\n;\n') + '</script>\n'
+      : game.map((js) => '<script>' + js + '</script>\n').join(''))
 
   // --- Phase 3: Inject before </body> ---
   // Placing scripts at end of body ensures DOM (canvas etc.) is ready

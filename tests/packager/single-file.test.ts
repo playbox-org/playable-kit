@@ -9,6 +9,10 @@ import { NETWORKS, getNetwork, maxSizeForFormat } from '../../src/networks'
 import { getAdapter } from '../../src/packager/network-adapters'
 import { validateArtifact } from '../../src/validation/validate-artifact'
 
+// The shell's game.js tag back to an inline script — the pre-split document.
+const inlineGame = (html: string, js: string) =>
+  html.replace(/<script type="module" src="game\.js"[^>]*><\/script>/, () => '<script>' + js + '</script>')
+
 const FIXTURES = join(__dirname, '../fixtures')
 const BUILD = join(FIXTURES, 'single-file-build')
 const COCOS = join(FIXTURES, 'sample-build')
@@ -114,7 +118,8 @@ describe('single-file packaging — every network', () => {
 
   it('the HTML is a classic script with the bundle after the bridge, no loader', async () => {
     const result = await packageForNetworks({
-      buildDir: BUILD, outputDir: OUT, networks: ['applovin', 'mintegral', 'tiktok', 'google', 'luna', 'vungle'],
+      // google moves the bundle into game.js — its own test below
+      buildDir: BUILD, outputDir: OUT, networks: ['applovin', 'mintegral', 'tiktok', 'luna', 'vungle'],
       config: { orientation: 'portrait', showSplash: true }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.3.13',
     })
     for (const r of result.results) {
@@ -128,11 +133,40 @@ describe('single-file packaging — every network', () => {
       expect(bundleAt, r.networkId).toBeGreaterThan(bridgeAt)
       // network SDK tags (TikTok) precede the bundle
       const sdkAt = html.indexOf('<script src="https://')
-      if (sdkAt > -1 && r.networkId !== 'google') expect(sdkAt, r.networkId).toBeLessThan(bundleAt)
+      if (sdkAt > -1) expect(sdkAt, r.networkId).toBeLessThan(bundleAt)
       // splash present and armed on game_ready
       expect(html, r.networkId).toContain('id="s"')
       expect(html, r.networkId).toContain('__plbx_splash_hide')
     }
+  })
+
+  it('google: the bundle ships as game.js behind a module tag, the splash stays in index.html', async () => {
+    const result = await packageForNetworks({
+      buildDir: BUILD, outputDir: OUT, networks: ['google'],
+      config: { orientation: 'portrait', showSplash: true }, templateVariables: { assetTitle: 'Fixture Game' }, packagerVersion: '0.3.13',
+    })
+    expect(result.results).toHaveLength(3)
+    const games = new Set<string>()
+    for (const r of result.results) {
+      const zip = await JSZip.loadAsync(readFileSync(r.outputPath))
+      expect(Object.keys(zip.files).sort(), r.networkId).toEqual(['game.js', 'index.html'])
+      const html = await zip.files['index.html'].async('string')
+      const js = await zip.files['game.js'].async('string')
+      games.add(js)
+      expect(js).toContain('window.__fixture=')
+      expect(html).not.toContain('window.__fixture=')
+      expect(html).toContain('<script type="module" src="game.js"')
+      expect(html).toContain('id="s"')
+      expect(html).toContain('__plbx_splash_hide')
+      // the module tag is the last script: bridge and splash hook run first
+      expect(html.indexOf('type="module"')).toBeGreaterThan(html.indexOf('window.plbx_html = window.plbx_html ||'))
+      expect(html.indexOf('type="module"')).toBeGreaterThan(html.lastIndexOf('__plbx_splash_hide'))
+      // previews/validators get one document back, bundle after the bridge
+      const whole = inlineGame(html, js)
+      expect(whole).not.toContain('game.js')
+      expect(whole.indexOf('window.__fixture=')).toBeGreaterThan(whole.indexOf('window.plbx_html = window.plbx_html ||'))
+    }
+    expect(games.size).toBe(1)
   })
 
   it('splash is opt-in: default config emits no splash markup on the single-file path', async () => {

@@ -40,6 +40,7 @@ import {
   applySingleFileRewrite,
   unreferencedBuildFiles,
 } from './single-file'
+import { extractGameScript, GAME_SCRIPT_FILE } from './game-script'
 import {
   buildLauncher,
   fillLauncherPayloadUrl,
@@ -604,6 +605,13 @@ export async function packageForNetworks(
           let zipBase64 = ''
           let cssContent = ''
           let finalHtml: string
+          // Game → sibling game.js (Google). The legacy systemjs loader stays
+          // inline: it relies on top-level globals a module would not create.
+          const splitGame =
+            wrapInZip &&
+            network.externalGameScript === true &&
+            (inputKind === 'single-file' ||
+              effectiveLoaderMode === 'self-contained')
           if (inputKind === 'single-file') {
             finalHtml = builder.toHtml()
           } else {
@@ -631,6 +639,7 @@ export async function packageForNetworks(
               loaderMode: effectiveLoaderMode,
               showSplash: packageConfig.showSplash === true,
               splashOptions: splashOpts(packageConfig) ?? undefined,
+              singleGameScript: splitGame,
             })
           }
 
@@ -681,6 +690,14 @@ export async function packageForNetworks(
             // Default is an empty list; gathered above the staging writes.
             extraFiles.push(...adapterExtraFiles)
 
+            // Same game.js for every variant: they differ in <head> meta only.
+            let shellHtml = finalHtml
+            if (splitGame) {
+              const split = extractGameScript(finalHtml)
+              shellHtml = split.html
+              extraFiles.push({ zipPath: GAME_SCRIPT_FILE, content: split.js })
+            }
+
             // Usually one archive; Google also wants a fixed-orientation copy
             // per orientation, which is the same payload with one <head> meta
             // swapped (see ArtifactVariant). The heavy work — asset ZIP, base64,
@@ -689,7 +706,7 @@ export async function packageForNetworks(
             for (const variant of variants) {
               writeFileSync(
                 join(tempDir, named.innerHtmlName),
-                variant.transformHtml(finalHtml),
+                variant.transformHtml(shellHtml),
               )
               const variantOutputPath = variant.suffix
                 ? outputPath.replace(/(\.[^.\\/]+)$/, `${variant.suffix}$1`)

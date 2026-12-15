@@ -225,6 +225,38 @@ describe('packageForNetworks', () => {
     expect(strip(landscape)).toBe(strip(primary))
   })
 
+  it('google (loader path): payload + JSZip + loader ship as one game.js, index.html keeps the boot', async () => {
+    const result = await packageForNetworks({
+      buildDir: MOCK_BUILD,
+      outputDir: join(PACK_OUTPUT, 'google-game-js'),
+      networks: ['google'],
+      config: { ...defaultConfig, showSplash: true },
+    })
+    const zip = await JSZip.loadAsync(readFileSync(result.results[0].outputPath))
+    expect(Object.keys(zip.files).sort()).toEqual(['game.js', 'index.html'])
+    const html = await zip.file('index.html')!.async('string')
+    const js = await zip.file('game.js')!.async('string')
+    expect(js).toContain('window.__plbx_zip = "')
+    expect(js).toContain('JSZip')
+    expect(html).not.toContain('__plbx_zip')
+    expect(html).toContain('window.__plbx_splash_hide=function(')
+    expect(html).toContain('<script type="module" src="game.js"')
+    // nothing of the game left inline: the module tag closes the body
+    expect(html).toMatch(/<script type="module" src="game\.js"[^>]*><\/script>\s*<\/body>/)
+  })
+
+  it('google with the legacy systemjs loader stays one inline document', async () => {
+    const result = await packageForNetworks({
+      buildDir: MOCK_BUILD,
+      outputDir: join(PACK_OUTPUT, 'google-legacy'),
+      networks: ['google'],
+      config: { ...defaultConfig, legacyLoaderNetworks: ['google'] },
+    })
+    const zip = await JSZip.loadAsync(readFileSync(result.results[0].outputPath))
+    expect(Object.keys(zip.files)).toEqual(['index.html'])
+    expect(await zip.file('index.html')!.async('string')).toContain('window.__zip = "')
+  })
+
   it('should package for multiple networks', async () => {
     const result = await packageForNetworks({
       buildDir: MOCK_BUILD,

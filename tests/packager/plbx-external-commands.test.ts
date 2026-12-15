@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { genericBridge } from '../../src/packager/network-adapters/base'
+import { genericBridge, googleBridge } from '../../src/packager/network-adapters/base'
 import { getAdapter } from '../../src/packager/network-adapters'
 import { HtmlBuilder } from '../../src/packager/html-builder'
 import { NETWORKS } from '../../src/networks'
@@ -55,6 +55,17 @@ describe('plbx_html external-command registry (build side)', () => {
     const { plbx_html, posts } = loadBridge()
     plbx_html.expose('x', function () {}, 'X')
     expect(posts).toEqual([{ type: 'plbx:command', name: 'x', label: 'X' }])
+  })
+
+  it('google: expose registers the command but posts nothing (h5validator throws on object messages)', () => {
+    const posts: any[] = []
+    const win: any = {}
+    new Function('window', 'parent', googleBridge())(win, { postMessage: (m: any) => posts.push(m) })
+    const fn = function () {}
+    win.plbx_html.expose('x', fn, 'X')
+    expect(win.plbx_html.x).toBe(fn)
+    expect(win.plbx_html.external_commands).toEqual([{ name: 'x', label: 'X' }])
+    expect(posts).toEqual([])
   })
 
   it('expose(name, fn) without a label defaults label to name', () => {

@@ -419,8 +419,17 @@ export function mintegralBridge(): string {
       var ua = navigator.userAgent || "";
       /iPhone/i.test(ua) ? window.location.href = url : window.open(url, "_blank");
     }`,
+    // A game CTA dispatcher that calls window.open(link) itself bypasses
+    // plbx_html.download, and Mintegral counts a click only through install().
+    // Route it there like every other network bridge does; with no install()
+    // (a preview outside the container) the link still opens.
     `window.plbx_html.game_end = function() { if (typeof window.gameEnd === 'function') { try { window.gameEnd(); } catch(e) {} } };
-window.plbx_html.game_retry = function() { if (typeof window.gameRetry === 'function') { try { window.gameRetry(); } catch(e) {} } };`,
+window.plbx_html.game_retry = function() { if (typeof window.gameRetry === 'function') { try { window.gameRetry(); } catch(e) {} } };
+var _plbxOrigOpen = window.open;
+window.open = function(u) {
+  if (typeof window.install === 'function') { try { window.install(); } catch(e) {} return null; }
+  try { return _plbxOrigOpen.apply(window, arguments); } catch(e) { return null; }
+};`,
   )
 }
 

@@ -58,7 +58,7 @@ const ROUTES: Record<string, Route> = {
   pangle: TT,
   vungle: { download: 'postMessage:download', game_end: 'postMessage:complete', open: 'postMessage:download', install: 'postMessage:download', hideDownload: false },
   mintegral: { download: 'window.install', game_end: 'window.gameEnd', open: 'window.install', install: 'window.install', hideDownload: false },
-  luna: { download: 'Luna.InstallFullGame', game_end: '-', open: 'Luna.InstallFullGame', install: 'Luna.InstallFullGame', hideDownload: false },
+  luna: { download: 'Luna.InstallFullGame', game_end: 'Luna.GameEnded', open: 'Luna.InstallFullGame', install: 'Luna.InstallFullGame', hideDownload: false },
   gdt: { download: 'GDT.onClick', game_end: '-', open: 'GDT.onClick', install: 'GDT.onClick', hideDownload: false },
   // No bridge of their own: download is a plain window.open.
   tapjoy: PLAIN,
@@ -81,7 +81,7 @@ const config: PackageConfig = {
  * Packs an empty page for the network and runs its scripts in a sandbox whose SDK globals record every call.
  * window.install exists only where a bridge assigns it or, on Mintegral, where the container provides it.
  */
-function routesOf(id: string, containerInstall = id === 'mintegral'): Route {
+function routesOf(id: string, containerInstall = id === 'mintegral', packed: PackageConfig = config): Route {
   const calls: string[] = []
   const rec = (name: string) => () => {
     calls.push(name)
@@ -107,7 +107,7 @@ function routesOf(id: string, containerInstall = id === 'mintegral'): Route {
     ScPlayableAd: { onCTAClick: rec('ScPlayableAd.onCTAClick') },
     ExitApi: { exit: rec('ExitApi.exit') },
     playableSDK: { openAppStore: rec('playableSDK.openAppStore') },
-    Luna: { Unity: { Playable: { InstallFullGame: rec('Luna.InstallFullGame') } } },
+    Luna: { Unity: { Playable: { InstallFullGame: rec('Luna.InstallFullGame') }, LifeCycle: { GameEnded: rec('Luna.GameEnded') } } },
     GDTUnSdk: function () {
       return { playAble: { onClick: rec('GDT.onClick') } }
     },
@@ -115,7 +115,7 @@ function routesOf(id: string, containerInstall = id === 'mintegral'): Route {
   }
   win.window = win
   const builder = new HtmlBuilder('<!DOCTYPE html><html><head></head><body></body></html>')
-  getAdapter(id).transform(builder, config)
+  getAdapter(id).transform(builder, packed)
   // Our own builder output, not untrusted HTML: inline scripts are exactly <script>…</script>.
   const scripts = builder
     .toHtml()
@@ -160,6 +160,21 @@ describe('each bridge routes plbx_html to its network', () => {
       expect(routesOf(id)).toEqual(ROUTES[id])
     })
   }
+
+  // A build packed without store links: networks that open the build's own link do nothing,
+  // MRAID still calls mraid.open() with no URL, SDK networks resolve the store themselves.
+  it.each([
+    ['applovin', 'mraid.open'],
+    ['tapjoy', '-'],
+    ['mintegral', 'window.install'],
+    ['facebook', 'FbPlayableAd.onCTAClick'],
+    ['google', 'ExitApi.exit'],
+    ['tiktok', 'playableSDK.openAppStore'],
+    ['vungle', 'postMessage:download'],
+  ])('%s download() without a store link: %s', (id, route) => {
+    const noLinks = { ...config, storeUrlIos: '', storeUrlAndroid: '' }
+    expect(routesOf(id, id === 'mintegral', noLinks).download).toBe(route)
+  })
 
   it('mintegral without the container install() still opens the link', () => {
     expect(routesOf('mintegral', false)).toEqual({

@@ -21,13 +21,13 @@ type Route = {
   game_end: string
   /** A game that calls window.open(link) itself, bypassing download(). */
   open: string
-  /** A game that calls window.install() itself. */
+  /** A game that calls window.install() itself; TypeError where nothing defines it. */
   install: string
   hideDownload: boolean
 }
 
 const MRAID: Route = { download: 'mraid.open', game_end: '-', open: 'mraid.open', install: 'mraid.open', hideDownload: false }
-const PLAIN: Route = { download: 'window.open', game_end: '-', open: 'window.open', install: 'window.install', hideDownload: false }
+const PLAIN: Route = { download: 'window.open', game_end: '-', open: 'window.open', install: 'TypeError', hideDownload: false }
 const FB: Route = { download: 'FbPlayableAd.onCTAClick', game_end: '-', open: 'FbPlayableAd.onCTAClick', install: 'FbPlayableAd.onCTAClick', hideDownload: false }
 const TT: Route = { download: 'playableSDK.openAppStore', game_end: '-', open: 'playableSDK.openAppStore', install: 'playableSDK.openAppStore', hideDownload: false }
 
@@ -49,7 +49,7 @@ const ROUTES: Record<string, Route> = {
   bigabid: MRAID,
   inmobi: MRAID,
   // Its own bridge: download goes through the macro beacons, a direct call does not.
-  molocoV2: { ...MRAID, open: 'window.open', install: 'window.install' },
+  molocoV2: { ...MRAID, open: 'window.open', install: 'TypeError' },
   facebook: FB,
   moloco: FB,
   snapchat: { download: 'ScPlayableAd.onCTAClick', game_end: '-', open: 'ScPlayableAd.onCTAClick', install: 'ScPlayableAd.onCTAClick', hideDownload: false },
@@ -77,8 +77,11 @@ const config: PackageConfig = {
   orientation: 'portrait',
 }
 
-/** Packs an empty page for the network and runs its scripts in a sandbox whose SDK globals record every call. */
-function routesOf(id: string): Route {
+/**
+ * Packs an empty page for the network and runs its scripts in a sandbox whose SDK globals record every call.
+ * window.install exists only where a bridge assigns it or, on Mintegral, where the container provides it.
+ */
+function routesOf(id: string, containerInstall = id === 'mintegral'): Route {
   const calls: string[] = []
   const rec = (name: string) => () => {
     calls.push(name)
@@ -97,7 +100,7 @@ function routesOf(id: string): Route {
     innerWidth: 320,
     innerHeight: 480,
     open: rec('window.open'),
-    install: rec('window.install'),
+    ...(containerInstall ? { install: rec('window.install') } : {}),
     gameEnd: rec('window.gameEnd'),
     mraid: { open: rec('mraid.open'), getState: () => 'default', addEventListener() {}, removeEventListener() {}, isViewable: () => true },
     FbPlayableAd: { onCTAClick: rec('FbPlayableAd.onCTAClick') },
@@ -124,7 +127,12 @@ function routesOf(id: string): Route {
   const w = win as Record<string, (...args: unknown[]) => unknown>
   const after = (act: () => void): string => {
     calls.length = 0
-    act()
+    try {
+      act()
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error
+      calls.push('TypeError')
+    }
     return calls.join('+') || '-'
   }
   return {
@@ -146,4 +154,13 @@ describe('each bridge routes plbx_html to its network', () => {
       expect(routesOf(id)).toEqual(ROUTES[id])
     })
   }
+
+  it('mintegral without the container install() still opens the link', () => {
+    expect(routesOf('mintegral', false)).toEqual({
+      ...ROUTES.mintegral,
+      download: 'window.open',
+      open: 'window.open',
+      install: 'TypeError',
+    })
+  })
 })

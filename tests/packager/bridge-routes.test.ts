@@ -116,7 +116,13 @@ function routesOf(id: string, containerInstall = id === 'mintegral'): Route {
   win.window = win
   const builder = new HtmlBuilder('<!DOCTYPE html><html><head></head><body></body></html>')
   getAdapter(id).transform(builder, config)
-  for (const [, code] of builder.toHtml().matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  // Our own builder output, not untrusted HTML: inline scripts are exactly <script>…</script>.
+  const scripts = builder
+    .toHtml()
+    .split('<script>')
+    .slice(1)
+    .map((part) => part.split('</script>')[0])
+  for (const code of scripts) {
     try {
       vm.runInNewContext(code, win)
     } catch {
